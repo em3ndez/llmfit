@@ -7,7 +7,8 @@
 <p align="center">
   <a href="README.md">English</a> ·
   <a href="README.zh.md">中文</a> ·
-  <b>日本語</b>
+  <b>日本語</b> ·
+  <a href="README.de.md">Deutsch</a>
 </p>
 
 <p align="center">
@@ -17,7 +18,9 @@
   <a href="https://about.signpath.io"><img src="https://img.shields.io/badge/SignPath-signed-brightgreen?logo=data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNiIgaGVpZ2h0PSIxNiIgZmlsbD0id2hpdGUiIHZpZXdCb3g9IjAgMCAxNiAxNiI+PHBhdGggZD0iTTEwLjA2NyA0LjU2N2wtNC43MzQgNC43MzMtMS40LTEuNGExIDEgMCAwIDAtMS40MTQgMS40MTRsMi4xIDIuMWExIDEgMCAwIDAgMS40MTQgMGw1LjQ0LTUuNDRhMSAxIDAgMCAwLTEuNDE0LTEuNDE0eiIvPjwvc3ZnPg==" alt="SignPath で署名済み"></a>
 </p>
 
-> **新機能: [コミュニティリーダーボード](#コミュニティリーダーボード-b)** — 実際のユーザーから集まった実環境のパフォーマンスデータを閲覧できます。`b` を押すと、自分のものに限らず、あらゆる GPU の実測 tok/s、TTFT、VRAM を確認できます。`H` で 27 種類以上のハードウェアプリセット（RTX 5090 から Apple M1 まで）から選び、購入や自作の前に実数値を比較しましょう。
+> **📊 新機能：ベンチマーク＆共有 — あなたのマシンの実測値が、みんなの推定精度を高めます。** `llmfit bench --share` はあなたのハードウェアで実際の tok/s を計測し、PR としてプロジェクトに還元します — `gh` CLI もサードパーティのアカウントも不要です。実行結果はまずローカルに保存され（共有をスキップして、後からまとめてアップロードも可能）、自分の実測値はフィットテーブルの推定値を置き換えます。マージされた提出は次のリリースに同梱され、同一ハードウェアのユーザーはベンチマークを実行する前から実測 `✓` 値と校正済みの推定値を得られます。[共有をはじめる →](docs/cli.md#contributing-benchmarks-bench---share)
+>
+> *これまで：[llmfit 1.0 — すべての数値が検証可能になったリリース →](https://github.com/AlexsJones/llmfit/discussions/708)*
 
 **数百のモデルとプロバイダー。自分のハードウェアで動くものを見つけるコマンドはひとつ。**
 
@@ -361,6 +364,12 @@ llmfit bench --provider ollama --url http://my-server:11434 llama3.2
 # vLLM エンドポイントを上書き
 llmfit bench --provider vllm --url http://localhost:8000
 
+# Ferrum をベンチマーク（FERRUM_HOST または http://localhost:8000 を使用）
+llmfit bench --provider ferrum
+
+# LM Studio でロード中のモデルをベンチマーク（LMSTUDIO_HOST または http://127.0.0.1:1234 を使用）
+llmfit bench --provider lmstudio
+
 # JSON として出力（スクリプト用）
 llmfit bench --json
 
@@ -377,6 +386,9 @@ llmfit bench --quality --routing
 |---|---|---|
 | `OLLAMA_HOST` | `http://localhost:11434` | Ollama API のベース URL |
 | `VLLM_PORT` | `8000` | vLLM サーバーのポート（`http://localhost:$VLLM_PORT` として使用） |
+| `FERRUM_HOST` | `http://localhost:8000` | Ferrum API のベース URL |
+| `LMSTUDIO_HOST` | `http://127.0.0.1:1234` | LM Studio API のベース URL |
+| `LMSTUDIO_API_KEY` | 未設定 | "Require API Key" 有効時に LM Studio へ送る Bearer トークン |
 
 ### テーマ
 
@@ -488,14 +500,14 @@ curl "http://localhost:8787/api/v1/models/Mistral?runtime=any"
 - `limit`（または `n`）: 返される行の最大数
 - `perfect`: `true|false`（`true` で完全適合のみを強制）
 - `min_fit`: `perfect|good|marginal|too_tight`
-- `runtime`: `any|mlx|llamacpp`
+- `runtime`: `any|mlx|llamacpp|vllm|bitnetcpp`
 - `use_case`: `general|coding|reasoning|chat|multimodal|embedding`
 - `provider`: プロバイダーのテキストフィルター（部分文字列）
 - `search`: 名前/プロバイダー/サイズ/ユースケースにわたる自由テキストフィルター
 - `sort`: `score|tps|params|mem|ctx|date|use_case`
 - `include_too_tight`: 実行不可能な行を含める（`/top` ではデフォルト `false`、`/models` では `true`）
 - `max_context`: メモリ推定のためのリクエストごとのコンテキスト上限
-- `force_runtime`: `mlx|llamacpp|vllm` — 分析中の自動ランタイム選択を上書き
+- `force_runtime`: `mlx|llamacpp|vllm|bitnetcpp` — 分析中の自動ランタイム選択を上書き
 
 API の動作をローカルで検証:
 
@@ -850,7 +862,7 @@ llmfit は、組み込みのモデルダウンロード機能を備えたロー�
 
 - llmfit は `GET /v1/models` をクエリして LM Studio で利用可能なモデルを一覧表示します
 - TUI で `d` を押すと `POST /api/v1/models/download` 経由でダウンロードをトリガーします
-- ダウンロードの進捗は `GET /api/v1/models/download-status` をポーリングして追跡されます
+- ダウンロードの進捗は POST 応答ストリームから読み取り、LM Studio がジョブ ID を返した場合は `GET /api/v1/models/download/status/:job_id` でも追跡します
 - LM Studio は HuggingFace のモデル名を直接受け入れるため、名前のマッピングは不要です
 
 ### リモートの LM Studio インスタンス
@@ -896,7 +908,7 @@ llmfit のデータベースは HuggingFace のモデル名（例: `Qwen/Qwen2.5
 
 ```sh
 llmfit --memory=8G fit -n 20
-llmfit recommend --json --memory=8G --limit 10
+llmfit --memory=8G recommend --json --limit 10
 ```
 
 これは推奨/スコアリングのみのための回避策であり、真の Android GPU ランタイム検出を提供するものではありません。
@@ -970,6 +982,18 @@ cp -r skills/llmfit-advisor ~/.openclaw/skills/
 ## 代替ツール
 
 別のアプローチをお探しなら、[llm-checker](https://github.com/Pavelevich/llm-checker) をチェックしてください。これは Ollama 統合を備えた Node.js 製の CLI ツールで、モデルを直接 pull してベンチマークできます。スペックから推定するのではなく、実際に Ollama 経由でハードウェア上でモデルを動かすという、より実践的なアプローチを取ります。すでに Ollama がインストールされていて実環境のパフォーマンスをテストしたい場合に適しています。ただし MoE（Mixture-of-Experts）アーキテクチャはサポートしていない点に注意してください。すべてのモデルが密（dense）として扱われるため、Mixtral や DeepSeek-V3 のようなモデルのメモリ推定値は、より小さいアクティブな部分集合ではなく総パラメータ数を反映します。
+
+---
+
+## コード署名
+
+llmfit の Windows リリースバイナリは [SignPath.io](https://about.signpath.io/) によりデジタル署名（Authenticode）されており、コード署名証明書は [SignPath Foundation](https://signpath.org/) から無償で提供されています。
+
+署名は[リリースパイプライン](.github/workflows/release.yml)で自動的に行われます。署名に提出されるのは GitHub Actions によって本リポジトリからビルドされた成果物のみで、署名リクエストはプロジェクトメンテナー（[@AlexsJones](https://github.com/AlexsJones)）が承認します。
+
+**コード署名ポリシー：**[SignPath Foundation のコード署名ポリシーと利用規約](https://signpath.org/terms)を参照してください。
+
+**プライバシー：**本プログラムは、ユーザーまたは本プログラムをインストール・操作する人が明示的に要求しない限り、他のネットワークシステムへ情報を送信することはありません。llmfit が外部サービスにアクセスするのは、該当機能（モデルのダウンロード、ランタイムプロバイダーへの問い合わせ、コミュニティリーダーボードなど）を明示的に使用した場合のみです。
 
 ---
 
